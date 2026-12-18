@@ -1,0 +1,80 @@
+.project-list__notice,
+.new-project {
+  margin-bottom: var(--s5);
+}
+
+.new-project {
+  padding: var(--s5);
+}
+.new-project__title { font-size: var(--fs-md); }
+.new-project__fields {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(200px, 2fr);
+  gap: var(--s4);
+  margin: var(--s4) 0;
+}
+.new-project__actions { justify-content: flex-end; margin-top: var(--s4); }
+
+.project-list { overflow: hidden; }
+.project-list__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.project-list__table th {
+  padding: var(--s2) var(--s5);
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  text-align: left;
+}
+.project-list__table td {
+  padding: var(--s4) var(--s5);
+  border-bottom: 1px solid var(--rule-soft);
+  vertical-align: top;
+}
+.project-list__table tbody tr:last-child td { border-bottom: 0; }
+.project-list__table tbody tr:hover { background: var(--surface-sunken); }
+
+.project-list__name {
+  color: var(--ink);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.project-list__name:hover { color: var(--accent); }
+.project-list__desc {
+  margin-top: 2px;
+  max-width: 80ch;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+.project-list__updated {
+  width: 1%;
+  white-space: nowrap;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+.project-list__actions {
+  width: 1%;
+  text-align: right;
+}
+.project-list__table td.project-list__actions { padding: var(--s3) var(--s4); }
+
+.project-list__empty {
+  padding: var(--s7) var(--s5);
+  text-align: center;
+}
+.project-list__empty p {
+  max-width: 60ch;
+  margin: var(--s2) auto 0;
+}
+
+@media (max-width: 640px) {
+  .new-project__fields { grid-template-columns: 1fr; }
+  .project-list__updated { display: none; }
+  .project-list__table th,
+  .project-list__table td { padding-left: var(--s4); padding-right: var(--s4); }
+}
+
+.project-list__doomed { margin: var(--s2) 0 0; padding-left: var(--s5, 20px); list-style: disc; display: grid; gap: 2px; }

@@ -1,0 +1,34 @@
+.mapping-grid { overflow: auto; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); }
+.mapping-grid__empty { padding: var(--s5, 20px); color: var(--ink-3); text-align: center; }
+.mapping-grid__table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: var(--fs-sm); }
+.mapping-grid__table th {
+  position: sticky; top: 0; background: var(--surface-sunken); text-align: left; font-weight: 600;
+  font-size: var(--fs-xs); color: var(--ink-2); padding: var(--s2); border-bottom: 1px solid var(--rule);
+}
+.mapping-grid__table td { padding: var(--s1) var(--s2); border-bottom: 1px solid var(--rule-soft); vertical-align: top; }
+.mapping-grid__table .input { height: 28px; font-size: var(--fs-sm); padding: 0 var(--s2); }
+.mapping-grid__target { font-weight: 600; padding-top: 8px !important; white-space: nowrap; }
+.mapping-grid__table tr.is-invalid td { background: var(--danger-weak); }
+.mapping-grid__error { margin: var(--s1) 0 0; color: var(--danger); font-size: var(--fs-xs); font-weight: 600; }
+.mapping-grid__status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+.mapping-grid__status .btn { height: 24px; padding: 0 var(--s2); font-size: var(--fs-xs); }
+.mapping-grid__why { color: var(--accent); cursor: help; text-decoration: underline dotted; }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px var(--s2); border-radius: 999px;
+  font-size: var(--fs-xs); font-weight: 600; background: var(--todo-weak); color: var(--ink-2); white-space: nowrap;
+}
+.chip--accepted { background: var(--done-weak); color: var(--done); }
+.chip--suggested { background: var(--warn-weak); color: var(--warn); }
+.chip--rejected { background: var(--danger-weak); color: var(--danger); }
+.chip--origin { font-weight: 500; }
+.chip--ai { background: var(--accent-weak); color: var(--accent); }
+.mapping-grid__table { table-layout: fixed; }
+.mapping-grid__table th:nth-child(1) { width: 128px; }
+.mapping-grid__table th:nth-child(2) { width: 104px; }
+.mapping-grid__table th:nth-child(4) { width: 112px; }
+.mapping-grid__table th:nth-child(5) { width: 96px; }
+.mapping-grid__table th:nth-child(6) { width: 66px; }
+.mapping-grid__table th:nth-child(7) { width: 58px; }
+.mapping-grid__target { overflow: hidden; text-overflow: ellipsis; }
+.mapping-grid__table td:nth-child(5) { white-space: normal; }

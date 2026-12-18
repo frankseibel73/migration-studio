@@ -1,0 +1,52 @@
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: var(--s4);
+  background: rgba(21, 33, 45, 0.38);
+  animation: dialog-fade 120ms ease-out;
+}
+
+.dialog {
+  width: min(480px, 100%);
+  padding: var(--s5);
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-modal);
+  animation: dialog-rise 160ms ease-out;
+}
+
+.dialog__title {
+  font-size: var(--fs-lg);
+}
+.dialog__body {
+  margin-top: var(--s3);
+  color: var(--ink-2);
+}
+.dialog__field {
+  margin-top: var(--s5);
+}
+.dialog__phrase {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--ink);
+  user-select: all;
+}
+.dialog__error {
+  margin-top: var(--s3);
+}
+.dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s2);
+  margin-top: var(--s5);
+}
+
+@keyframes dialog-fade {
+  from { opacity: 0; }
+}
+@keyframes dialog-rise {
+  from { opacity: 0; transform: translateY(6px); }
+}

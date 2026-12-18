@@ -1,0 +1,22 @@
+{
+  "csv_inventory_negative_qty": 3,
+  "csv_inventory_rows": 724,
+  "csv_inventory_unknown_sku": 4,
+  "customers_bad_email": 15,
+  "customers_duplicate": 10,
+  "customers_total": 400,
+  "customers_unmapped_terms": 3,
+  "invbal_rows": 1324,
+  "items_inactive_with_stock": 20,
+  "items_total": 1500,
+  "items_unmapped_uom": 5,
+  "po_headers_total": 400,
+  "po_lines_total": 1410,
+  "so_headers_bad_date": 8,
+  "so_headers_total": 1200,
+  "so_headers_unmapped_status": 6,
+  "so_lines_of_rejected_headers": 28,
+  "so_lines_orphan": 12,
+  "so_lines_total": 4214,
+  "vendors_total": 120
+}

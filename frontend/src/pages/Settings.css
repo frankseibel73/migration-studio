@@ -1,0 +1,31 @@
+.settings { max-width: 760px; }
+
+.settings__card {
+  padding: var(--s5);
+}
+.settings__card + .settings__card { margin-top: var(--s4); }
+
+.settings__card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin-bottom: var(--s2);
+}
+.settings__card-head h2 { font-size: var(--fs-md); }
+
+.settings__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 var(--s2);
+  border-radius: 11px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.settings__pill.is-on { background: var(--done-weak); color: var(--done); }
+.settings__pill.is-off { background: var(--todo-weak); color: var(--ink-2); }
+
+.settings__result { margin-top: var(--s4); }
+.settings__card-actions { margin-top: var(--s4); }

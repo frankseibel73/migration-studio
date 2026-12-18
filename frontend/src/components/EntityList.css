@@ -1,0 +1,23 @@
+.entity-list { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); }
+.entity-list__head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s2);
+  padding: var(--s3) var(--s3) var(--s3) var(--s4); border-bottom: 1px solid var(--rule-soft);
+}
+.entity-list__head h2 { font-size: var(--fs-md); }
+.entity-list ul { list-style: none; margin: 0; padding: var(--s1); display: grid; gap: 2px; }
+.entity-list__empty { padding: var(--s4); color: var(--ink-3); font-size: var(--fs-sm); }
+.entity-list__item {
+  display: flex; align-items: center; gap: var(--s3); width: 100%; padding: var(--s2) var(--s3);
+  border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: inherit;
+  font: inherit; text-align: left; cursor: pointer;
+}
+.entity-list__item:hover { background: var(--surface-sunken); }
+.entity-list__item.is-selected { background: var(--accent-weak); border-color: #c5d6ea; }
+.entity-list__order {
+  flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--todo-weak); color: var(--ink-2); font-size: var(--fs-xs); font-weight: 600;
+}
+.is-selected .entity-list__order { background: var(--accent); color: var(--ink-inverse); }
+.entity-list__main { flex: 1; min-width: 0; display: grid; }
+.entity-list__name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entity-list__meta { color: var(--ink-3); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

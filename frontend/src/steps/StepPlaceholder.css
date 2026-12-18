@@ -1,0 +1,13 @@
+.step-placeholder__summary {
+  margin-top: var(--s2);
+  max-width: 64ch;
+  color: var(--ink-2);
+}
+.step-placeholder__note {
+  margin-top: var(--s5);
+  padding: var(--s5);
+  border: 1px dashed var(--rule);
+  border-radius: var(--radius);
+  color: var(--ink-3);
+  text-align: center;
+}

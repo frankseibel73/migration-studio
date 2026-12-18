@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+{% set p = r.project %}
+{% set t = r.totals %}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ p.name }}: migration report</title>
+<style>
+:root {
+  --paper: #ffffff;
+  --desk: #e8ebee;
+  --ink: #1b2631;
+  --muted: #5b6672;
+  --rule: #cdd3d9;
+  --rule-soft: #e4e8ec;
+  --accent: #1d4e6e;
+  --ok: #2f6b4a;
+  --bad: #9b2c2c;
+  --amber: #8a5a00;
+  --amber-wash: #fbf1dc;
+  --serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--desk); }
+body {
+  margin: 0; padding: 40px 16px 64px;
+  background: var(--desk); color: var(--ink);
+  font: 14px/1.55 var(--sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
+}
+.sheet {
+  min-width: 0; overflow-wrap: break-word;
+  max-width: 900px; margin: 0 auto; background: var(--paper);
+  padding: 56px 64px 64px; box-shadow: 0 1px 2px rgba(27,38,49,.08), 0 8px 28px rgba(27,38,49,.07);
+}
+h1, h2, h3 { font-family: var(--serif); font-weight: 600; color: var(--ink); margin: 0; }
+p { margin: 0 0 .7em; max-width: 72ch; }
+
+/* --- title block ---------------------------------------------------------- */
+.masthead { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: end;
+  padding-bottom: 20px; border-bottom: 3px double var(--ink); }
+.doctype { font-family: var(--serif); font-size: 15px; color: var(--accent); margin: 0 0 6px; }
+h1 { font-size: 34px; line-height: 1.15; letter-spacing: -.01em; }
+.lede { color: var(--muted); margin: 10px 0 0; max-width: 62ch; }
+.meta { margin: 0; text-align: right; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.meta dt { display: inline; }
+.meta dd { display: inline; margin: 0; color: var(--ink); }
+.meta div + div { margin-top: 2px; }
+
+/* --- scorecard: a reconciliation strip ------------------------------------ */
+.scorecard { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr); margin: 28px 0 8px;
+  border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.score { padding: 14px 18px 16px; }
+.score + .score { border-left: 1px solid var(--rule); }
+.score .label { font-size: 13px; color: var(--muted); margin: 0 0 4px; }
+.score .value { font-family: var(--serif); font-size: 30px; line-height: 1.1; font-weight: 600; margin: 0; }
+.score .value small { font-size: 16px; font-weight: 400; color: var(--muted); }
+.score.verdict .value { white-space: nowrap; }
+.score.verdict.ok .value { color: var(--ok); }
+.score.verdict.bad .value { color: var(--bad); }
+.equation { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.equation b { color: var(--ink); font-weight: 600; }
+
+/* --- sections ------------------------------------------------------------- */
+section { margin-top: 44px; }
+h2 { font-size: 21px; display: flex; gap: 14px; align-items: baseline;
+  padding-bottom: 8px; margin-bottom: 16px; border-bottom: 1px solid var(--rule); }
+h2 .no { font-size: 15px; color: var(--accent); min-width: 1.4em; font-weight: 600; }
+h3 { font-size: 16px; margin: 26px 0 8px; display: flex; justify-content: space-between;
+  align-items: baseline; gap: 12px; }
+h3 .aside { font-family: var(--sans); font-size: 12.5px; font-weight: 400; color: var(--muted); }
+.note { color: var(--muted); font-size: 13px; }
+.empty { color: var(--muted); font-style: italic; }
+.prose ul { margin: 0 0 .7em; padding-left: 1.2em; }
+.prose li { margin: .2em 0; max-width: 70ch; }
+
+/* --- tables --------------------------------------------------------------- */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12.5px;
+  padding: 6px 10px; border-bottom: 1px solid var(--ink); vertical-align: bottom; }
+td { padding: 6px 10px; border-bottom: 1px solid var(--rule-soft); vertical-align: top; }
+th:first-child, td:first-child { padding-left: 0; }
+th:last-child, td:last-child { padding-right: 0; }
+.n { text-align: right; white-space: nowrap; }
+tfoot td { border-top: 1px solid var(--ink); border-bottom: 3px double var(--ink); font-weight: 600; }
+code, .code { font-family: var(--mono); font-size: 12px; color: var(--ink); word-break: break-word; }
+.mark-ok { color: var(--ok); font-weight: 600; white-space: nowrap; }
+.mark-bad { color: var(--bad); font-weight: 600; white-space: nowrap; }
+.dim { color: var(--muted); }
+
+tr.unmapped td { background: var(--amber-wash); }
+tr.unmapped td:first-child { box-shadow: inset 3px 0 0 var(--amber); padding-left: 10px; }
+.flag { display: inline-block; font-size: 11.5px; font-weight: 600; color: var(--amber);
+  border: 1px solid currentColor; border-radius: 3px; padding: 0 5px; line-height: 1.5; white-space: nowrap; }
+.flag.bad { color: var(--bad); }
+.flag.quiet { color: var(--muted); }
+
+.lookup-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
+.lookup-grid > div { break-inside: avoid; }
+
+/* --- environment ---------------------------------------------------------- */
+.env { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 40px; }
+.env h3 { margin-top: 0; }
+.env dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
+.env dt { color: var(--muted); }
+.env dd { margin: 0; }
+
+/* --- risks ---------------------------------------------------------------- */
+.risks { list-style: none; margin: 0; padding: 0; }
+.risks li { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 12px; padding: 9px 0;
+  border-bottom: 1px solid var(--rule-soft); }
+.risks li:first-child { border-top: 1px solid var(--rule-soft); }
+.risks .what { font-weight: 600; }
+.risks .why { color: var(--muted); display: block; font-size: 13px; }
+.risks .why.code { white-space: pre-wrap; }
+
+/* --- sign-off ------------------------------------------------------------- */
+.signoff-intro { max-width: 68ch; }
+.signatures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; margin-top: 24px; }
+.signatures h3 { margin: 0 0 22px; }
+.line { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 26px; }
+.line span { color: var(--muted); font-size: 13px; min-width: 5.5em; }
+.line i { flex: 1; border-bottom: 1px solid var(--ink); height: 1.3em; }
+
+footer { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--rule);
+  font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 16px; }
+
+@media (max-width: 720px) {
+  body { padding: 0; }
+  .sheet { padding: 28px 16px 40px; box-shadow: none; }
+  h1 { font-size: 27px; }
+  .masthead { grid-template-columns: minmax(0, 1fr); }
+  .meta { text-align: left; white-space: normal; }
+  .scorecard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .score { padding: 12px 12px 14px; }
+  .score .value { font-size: 24px; }
+  .score.verdict .value { white-space: normal; }
+  .score:nth-child(3) { border-left: 0; }
+  .score:nth-child(n+3) { border-top: 1px solid var(--rule); }
+  .env, .lookup-grid, .signatures { grid-template-columns: minmax(0, 1fr); }
+  .risks li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+
+@media print {
+  @page { size: A4; margin: 16mm 15mm 18mm; }
+  html, body { background: #fff; }
+  body { padding: 0; font-size: 10pt; }
+  .sheet { max-width: none; padding: 0; box-shadow: none; }
+  h2 { break-after: avoid; }
+  h3 { break-after: avoid; }
+  tr, .risks li, .score { break-inside: avoid; }
+  thead { display: table-header-group; }
+  .table-wrap { overflow: visible; }
+  section.newpage { break-before: page; margin-top: 0; }
+  .signoff { break-inside: avoid; }
+  /* meaning never depends on the background: unmapped rows also carry a text flag and a rule */
+  tr.unmapped td { background: none; }
+  tr.unmapped td:first-child { box-shadow: none; border-left: 2pt solid var(--amber); padding-left: 6pt; }
+  a { color: inherit; text-decoration: none; }
+}
+</style>
+</head>
+<body>
+<main class="sheet">
+
+<header class="masthead">
+  <div>
+    <p class="doctype">Data migration report</p>
+    <h1>{{ p.name }}</h1>
+    {% if p.description %}<p class="lede">{{ p.description }}</p>{% endif %}
+  </div>
+  <dl class="meta">
+    <div><dt>Prepared </dt><dd>{{ r.generated_at | date }}</dd></div>
+    <div><dt>Generated </dt><dd>{{ r.generated_at | ts }}</dd></div>
+    <div><dt>Project ref. </dt><dd>MS-{{ "%04d" | format(p.id) }}</dd></div>
+  </dl>
+</header>
+
+<div class="scorecard" role="group" aria-label="Summary">
+  <div class="score">
+    <p class="label">Entities migrated</p>
+    <p class="value">{{ t.migrated }} <small>of {{ t.entities }}</small></p>
+  </div>
+  <div class="score">
+    <p class="label">Rows loaded</p>
+    <p class="value">{{ t.loaded | num }}</p>
+  </div>
+  <div class="score">
+    <p class="label">Rows rejected</p>
+    <p class="value">{{ t.rejected | num }}</p>
+  </div>
+  <div class="score verdict {{ 'ok' if t.balanced else 'bad' }}">
+    <p class="label">Reconciliation</p>
+    <p class="value">{% if t.balanced %}✓ Balanced{% else %}✗ Not balanced{% endif %}</p>
+  </div>
+</div>
+<p class="equation">
+  {% if t.entities %}
+  Staged <b>{{ t.staged | num }}</b> = loaded <b>{{ t.loaded | num }}</b> + rejected <b>{{ t.rejected | num }}</b>.
+  {{ t.balanced_count }} of {{ t.entities }} entities balance.
+  {% else %}No entities are defined for this project yet.{% endif %}
+</p>
+
+<section id="environment">
+  <h2><span class="no">1</span>Environment</h2>
+  <div class="env">
+    {% for label, c in (("Source", p.source), ("Destination", p.destination)) %}
+    <div>
+      <h3>{{ label }}</h3>
+      {% if c %}
+      <dl>
+        <dt>Server</dt><dd>{{ c.server }}</dd>
+        <dt>Port</dt><dd>{{ c.port }}</dd>
+        <dt>Database</dt><dd>{{ c.database_name }}</dd>
+      </dl>
+      {% else %}<p class="empty">Not configured.</p>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section id="summary">
+  <h2><span class="no">2</span>Executive summary</h2>
+  {% if r.summary_html %}<div class="prose">{{ r.summary_html }}</div>
+  {% else %}<p class="empty">No executive summary has been written for this report.</p>{% endif %}
+</section>
+
+<section id="results">
+  <h2><span class="no">3</span>Migration results</h2>
+  {% if r.counts %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr>
+      <th>Entity</th><th class="n">Source rows</th><th class="n">Staged</th><th class="n">Loaded</th>
+      <th class="n">Rejected</th><th>Last load</th><th>Reconciled</th>
+    </tr></thead>
+    <tbody>
+    {% for c in r.counts %}
+      <tr>
+        <td>{{ c.entity }}</td>
+        <td class="n">{{ c.source_rows | num }}</td>
+        <td class="n">{{ c.staged | num }}</td>
+        <td class="n">{{ c.loaded | num }}</td>
+        <td class="n">{{ c.rejected | num }}</td>
+        <td>{% if c.last_load %}{{ c.last_load.status | capitalize }}{% else %}<span class="dim">Not run</span>{% endif %}</td>
+        <td>{% if c.balanced %}<span class="mark-ok">✓ Balanced</span>{% else %}<span class="mark-bad">✗ Not balanced</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr>
+      <td>Total</td>
+      <td class="n">{{ t.source | num }}</td>
+      <td class="n">{{ t.staged | num }}</td>
+      <td class="n">{{ t.loaded | num }}</td>
+      <td class="n">{{ t.rejected | num }}</td>
+      <td></td>
+      <td>{% if t.balanced %}<span class="mark-ok">✓ All</span>{% else %}<span class="mark-bad">✗ {{ t.entities - t.balanced_count }} open</span>{% endif %}</td>
+    </tr></tfoot>
+  </table>
+  </div>
+  <p class="note">An entity balances when its latest load succeeded and every staged row was either loaded or rejected with a reason.</p>
+  {% else %}<p class="empty">No entities are defined for this project yet.</p>{% endif %}
+</section>
+
+<section id="lookups" class="newpage">
+  <h2><span class="no">4</span>Lookup mappings</h2>
+  {% if r.lookups %}
+  <p class="note">Legacy codes and the destination values they were translated to. Unmapped codes are flagged; rows using them are rejected.</p>
+  <div class="lookup-grid">
+  {% for sec in r.lookups %}
+    {% set n_unmapped = sec.values | selectattr("status", "equalto", "unmapped") | list | length %}
+    <div>
+      <h3>{{ sec.type.name }}
+        <span class="aside">{{ sec.values | length }} code{{ "" if sec.values | length == 1 else "s" }}{% if n_unmapped %}, {{ n_unmapped }} unmapped{% endif %}</span></h3>
+      {% if sec.values %}
+      <table>
+        <thead><tr><th style="width:34%">Source code</th><th>Target value</th><th></th></tr></thead>
+        <tbody>
+        {% for v in sec.values %}
+          <tr{% if v.status == "unmapped" %} class="unmapped"{% endif %}>
+            <td><code>{{ v.source_value }}</code></td>
+            <td>{% if v.target_display %}{{ v.target_display }}{% elif v.status == "ignored" %}<span class="dim">Ignored</span>{% else %}<span class="dim">None</span>{% endif %}</td>
+            <td class="n">{% if v.status == "unmapped" %}<span class="flag">Unmapped</span>{% elif v.status == "ignored" %}<span class="flag quiet">Ignored</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}<p class="empty">No source values found yet.</p>{% endif %}
+    </div>
+  {% endfor %}
+  </div>
+  {% else %}<p class="empty">This project uses no lookup mappings.</p>{% endif %}
+</section>
+
+<section id="columns" class="newpage">
+  <h2><span class="no">5</span>Column mappings</h2>
+  {% for em in r.entity_mappings %}
+    <h3>{{ em.entity.name }} <span class="aside">into {{ em.entity.target_table }}</span></h3>
+    {% if em.mappings %}
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:34%">Target column</th><th>Source</th><th style="width:16%">Rule</th></tr></thead>
+      <tbody>
+      {% for m in em.mappings %}
+        <tr{% if m.kind == "unmapped" %} class="unmapped"{% endif %}>
+          <td>{% if m.target_table != em.entity.target_table %}<span class="dim">{{ m.target_table }}.</span>{% endif %}{{ m.target_column }}</td>
+          <td>{% if m.kind == "lookup" %}<code>{{ m.source_expression or "" }}</code> <span class="dim">via {{ r.lookup_names.get(m.lookup_type_id, "lookup") }}</span>
+              {% elif m.kind == "unmapped" %}<span class="dim">No source</span>
+              {% elif m.source_expression %}<code>{{ m.source_expression }}</code>
+              {% else %}<span class="dim">None</span>{% endif %}</td>
+          <td>{% if m.kind == "unmapped" %}<span class="flag">Unmapped</span>{% else %}{{ m.kind | capitalize }}{% endif %}{% if m.status != "accepted" %} <span class="flag quiet">{{ m.status | capitalize }}</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}<p class="empty">No column mappings defined.</p>{% endif %}
+  {% else %}<p class="empty">No entities are defined for this project yet.</p>
+  {% endfor %}
+</section>
+
+<section id="rejects" class="newpage">
+  <h2><span class="no">6</span>Rejects</h2>
+  {% if r.reasons %}
+  <p class="note">Rows from the latest load of each entity that were not loaded, grouped by reason. Record keys and quantities are shown as …; the samples below list them.</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Entity</th><th>Reason</th><th class="n">Rows</th></tr></thead>
+    <tbody>
+    {% for g in r.reasons %}
+      <tr><td>{{ g.entity }}</td><td>{{ g.reason }}{% if g.variants > 1 %} <span class="dim">({{ g.variants }} distinct values)</span>{% endif %}</td><td class="n">{{ g.rows | num }}</td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><td>Total</td><td></td><td class="n">{{ r.reasons | sum(attribute="rows") | num }}</td></tr></tfoot>
+  </table>
+  </div>
+  {% for er in r.rejects %}
+    <h3>{{ er.entity }}
+      <span class="aside">{% if er.total > er.sample | length %}first {{ er.sample | length }} of {{ er.total | num }}{% else %}{{ er.total | num }} row{{ "" if er.total == 1 else "s" }}{% endif %}</span></h3>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:26%">Source key</th><th>Reason</th></tr></thead>
+      <tbody>
+      {% for x in er.sample %}
+        <tr><td><code>{{ x.staging_key or "" }}</code></td><td>{{ x.reason }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  {% endfor %}
+  {% else %}<p class="empty">No rows were rejected.</p>{% endif %}
+</section>
+
+<section id="risks" class="newpage">
+  <h2><span class="no">7</span>Risks and open items</h2>
+  {% if r.risks_html %}<div class="prose">{{ r.risks_html }}</div>{% endif %}
+  {% if r.risk_items %}
+  {% if r.risks_html %}<h3>Found during the migration</h3>{% endif %}
+  <ul class="risks">
+  {% for it in r.risk_items %}
+    <li>
+      <span>{% if it.kind == "unmapped" %}<span class="flag">Unmapped code</span>{% elif it.kind == "failed" %}<span class="flag bad">Failed run</span>{% else %}<span class="flag">Inventory</span>{% endif %}</span>
+      <span><span class="what">{{ it.title }}</span>
+        {% if it.detail %}<span class="why{{ ' code' if it.kind == 'failed' else '' }}">{{ it.detail }}</span>{% endif %}</span>
+    </li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+  {% if r.inactive_stock %}
+  <h3>Inactive products with stock <span class="aside">{{ r.inactive_stock | length }} product{{ "" if r.inactive_stock | length == 1 else "s" }}</span></h3>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th style="width:22%">SKU</th><th>Description</th><th class="n">On hand</th></tr></thead>
+    <tbody>
+    {% for x in r.inactive_stock %}
+      <tr><td><code>{{ x.sku }}</code></td><td>{{ x.description }}</td><td class="n">{{ x.qty | qty }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  {% if not r.risks_html and not r.risk_items %}<p class="empty">No open risks recorded.</p>{% endif %}
+</section>
+
+<section id="timeline">
+  <h2><span class="no">8</span>Run timeline</h2>
+  {% if r.timeline %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr>
+      <th>Started</th><th>Entity</th><th>Step</th><th>Result</th><th class="n">Duration</th>
+      <th class="n">Staged</th><th class="n">Loaded</th><th class="n">Rejected</th>
+    </tr></thead>
+    <tbody>
+    {% for row in r.timeline %}
+      {% set run = row.run %}
+      <tr>
+        <td style="white-space:nowrap">{{ run.started_at | ts }}</td>
+        <td>{{ row.entity }}</td>
+        <td>{{ run.phase | capitalize }}</td>
+        <td>{% if run.status == "succeeded" %}Succeeded{% elif run.status == "failed" %}<span class="mark-bad">Failed</span>{% else %}{{ run.status | capitalize }}{% endif %}</td>
+        <td class="n">{{ row.duration }}</td>
+        <td class="n">{{ run.rows_staged | num if run.rows_staged is not none else "" }}</td>
+        <td class="n">{{ run.rows_loaded | num if run.rows_loaded is not none else "" }}</td>
+        <td class="n">{{ run.rows_rejected | num if run.rows_rejected is not none else "" }}</td>
+      </tr>
+      {% if run.status == "failed" and run.error_text %}
+      <tr><td></td><td colspan="7" class="note"><code>{{ run.error_text }}</code></td></tr>
+      {% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">No runs yet.</p>{% endif %}
+</section>
+
+<section id="signoff" class="signoff newpage">
+  <h2><span class="no">9</span>Sign-off</h2>
+  <p class="signoff-intro">By signing, both parties confirm that the results above were reviewed, that the listed rejects and open items are understood, and that the migrated data is accepted for the next stage.</p>
+  <div class="signatures">
+    {% for party in ("Customer", "Consultant") %}
+    <div>
+      <h3>{{ party }}</h3>
+      <div class="line"><span>Name</span><i></i></div>
+      <div class="line"><span>Signature</span><i></i></div>
+      <div class="line"><span>Date</span><i></i></div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<footer>
+  <span>{{ p.name }}: data migration report</span>
+  <span>Generated by Migration Studio, {{ r.generated_at | ts }}</span>
+</footer>
+
+</main>
+</body>
+</html>

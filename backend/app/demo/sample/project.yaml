@@ -1,0 +1,207 @@
+# Sample project: Trident ERP v4 (legacy, SQL Server + a warehouse count sheet) -> Meridian Cloud ERP.
+# Read by app/demo/sample_project.py. SQL file paths are relative to this file's folder.
+name: "Trident to Meridian (sample)"
+description: >-
+  Sample migration from the fictional Trident ERP v4 to Meridian Cloud ERP: customers, vendors,
+  products, sales and purchase orders, plus warehouse counts from a CSV sheet. The seeded data
+  has duplicates, unmapped codes, bad dates and orphan lines, so every load shows real rejects.
+
+csv_files:
+  - warehouse_counts.csv          # from db/csv/
+
+# Lookup types. source_query runs on the DESTINATION against the staging tables, so refresh
+# after extracting. `mappings` are legacy code -> target DISPLAY value; they are applied after
+# the first refresh. Codes deliberately left out (N90, PK6, H) stay unmapped for the demo.
+lookups:
+  - name: PaymentTerms
+    source_query: |
+      SELECT CM_TERMS FROM etl.stg_customers
+      UNION ALL
+      SELECT VM_TERMS FROM etl.stg_vendors
+    target_table: dbo.PaymentTerm
+    target_key_column: PaymentTermId
+    target_display_column: Name
+    mappings:
+      "N30": "Net 30 Days"
+      "N45": "Net 45 Days"
+      "N60": "Net 60 Days"
+      "COD": "Cash on Delivery"
+      "2/10N3": "2% 10, Net 30"
+      "PREPD": "Prepaid"
+
+  - name: UnitOfMeasure
+    source_query: |
+      SELECT IM_UOM FROM etl.stg_products
+      UNION ALL
+      SELECT SD_UOM FROM etl.stg_sales_order_lines
+    target_table: dbo.UnitOfMeasure
+    target_key_column: UnitOfMeasureId
+    target_display_column: Name
+    mappings:
+      "EA": "Each"
+      "CS12": "Case of 12"
+      "CS24": "Case of 24"
+      "BX": "Box"
+      "LB": "Pound"
+      "DZ": "Dozen"
+
+  - name: OrderStatus
+    source_query: |
+      SELECT SH_STAT FROM etl.stg_sales_orders
+      UNION ALL
+      SELECT PH_STAT FROM etl.stg_purchase_orders
+    target_table: dbo.OrderStatus
+    target_key_column: OrderStatusId
+    target_display_column: Name
+    mappings:
+      "O": "Open"
+      "R": "Released"
+      "S": "Shipped"
+      "I": "Invoiced"
+      "X": "Cancelled"
+
+  - name: ShippingMethod
+    source_query: |
+      SELECT SH_SHIPVIA FROM etl.stg_sales_orders
+    target_table: dbo.ShippingMethod
+    target_key_column: ShippingMethodId
+    target_display_column: Name
+    mappings:
+      "UPS": "UPS Ground"
+      "FEDX": "FedEx Ground"
+      "WC": "Customer Pickup"
+      "LTL": "LTL Freight"
+
+  - name: Warehouse
+    source_query: |
+      SELECT SH_WHSE FROM etl.stg_sales_orders
+      UNION ALL
+      SELECT PH_WHSE FROM etl.stg_purchase_orders
+      UNION ALL
+      SELECT Warehouse FROM etl.stg_inventory_balances
+    target_table: dbo.Warehouse
+    target_key_column: WarehouseId
+    target_display_column: Code
+    mappings:
+      "01": "DAL"
+      "Dallas DC": "DAL"
+      "02": "ATL"
+      "Atlanta DC": "ATL"
+      "03": "RNO"
+      "Reno DC": "RNO"
+
+# Entities in run order. `columns` is the column-mapping grid for the PRIMARY target: one row per
+# non-identity target column (kind: column | expression | lookup | constant | unmapped).
+entities:
+  - name: Customers
+    source: sql
+    extract: extract/customers.sql
+    load: load/customers.sql
+    target_table: dbo.Customer
+    columns:
+      - {col: CustomerNumber, kind: column, expr: "LTRIM(RTRIM(CM_CUSTNO))"}
+      - {col: LegacyCode, kind: column, expr: "LTRIM(RTRIM(CM_CUSTNO))", note: "Match key for re-runs"}
+      - {col: Name, kind: column, expr: "LTRIM(RTRIM(CM_NAME))"}
+      - {col: Email, kind: expression, expr: "CASE WHEN LTRIM(RTRIM(CM_EMAIL)) LIKE '%_@_%._%' THEN LTRIM(RTRIM(CM_EMAIL)) END", note: "Malformed addresses load as NULL"}
+      - {col: Phone, kind: column, expr: "NULLIF(LTRIM(RTRIM(CM_PHONE)), '')"}
+      - {col: PaymentTermId, kind: lookup, lookup: PaymentTerms, expr: "CM_TERMS"}
+      - {col: CreditLimit, kind: column, expr: "CM_CRLMT"}
+      - {col: IsActive, kind: expression, expr: "CASE WHEN CM_ACTIVE = 'Y' THEN 1 ELSE 0 END"}
+      - {col: CustomerSince, kind: expression, expr: "TRY_CONVERT(date, CM_OPENDT, 112)"}
+      - {col: CreatedAt, kind: unmapped, note: "Meridian default (SYSUTCDATETIME())"}
+
+  - name: Vendors
+    source: sql
+    extract: extract/vendors.sql
+    load: load/vendors.sql
+    target_table: dbo.Vendor
+    columns:
+      - {col: VendorNumber, kind: column, expr: "LTRIM(RTRIM(VM_VENDNO))"}
+      - {col: LegacyCode, kind: column, expr: "LTRIM(RTRIM(VM_VENDNO))", note: "Match key for re-runs"}
+      - {col: Name, kind: column, expr: "LTRIM(RTRIM(VM_NAME))"}
+      - {col: Phone, kind: column, expr: "NULLIF(LTRIM(RTRIM(VM_PHONE)), '')"}
+      - {col: PaymentTermId, kind: lookup, lookup: PaymentTerms, expr: "VM_TERMS"}
+      - {col: IsActive, kind: expression, expr: "CASE WHEN VM_ACTIVE = 'Y' THEN 1 ELSE 0 END"}
+
+  - name: Products
+    source: sql
+    extract: extract/products.sql
+    load: load/products.sql
+    target_table: dbo.Product
+    columns:
+      - {col: Sku, kind: column, expr: "LTRIM(RTRIM(IM_ITEMNO))"}
+      - {col: LegacyCode, kind: column, expr: "LTRIM(RTRIM(IM_ITEMNO))", note: "Match key for re-runs"}
+      - {col: Description, kind: column, expr: "LTRIM(RTRIM(IM_DESC))"}
+      - {col: UnitOfMeasureId, kind: lookup, lookup: UnitOfMeasure, expr: "IM_UOM"}
+      - {col: StandardCost, kind: column, expr: "IM_COST"}
+      - {col: ListPrice, kind: column, expr: "IM_PRICE"}
+      - {col: PreferredVendorId, kind: expression, expr: "(SELECT VendorId FROM dbo.Vendor WHERE LegacyCode = LTRIM(RTRIM(IM_VENDNO)))"}
+      - {col: IsActive, kind: expression, expr: "CASE WHEN IM_ACTIVE = 'Y' THEN 1 ELSE 0 END"}
+      - {col: WeightKg, kind: expression, expr: "ROUND(IM_WEIGHT * 0.45359237, 3)", note: "Pounds to kilograms"}
+
+  - name: SalesOrders
+    source: sql
+    extract: extract/sales_orders.sql
+    load: load/sales_orders.sql
+    target_table: dbo.SalesOrder
+    columns:
+      - {col: OrderNumber, kind: expression, expr: "CAST(SH_ORDNO AS nvarchar(20))"}
+      - {col: LegacyCode, kind: expression, expr: "CAST(SH_ORDNO AS nvarchar(20))", note: "Match key for re-runs"}
+      - {col: CustomerId, kind: expression, expr: "(SELECT CustomerId FROM dbo.Customer WHERE LegacyCode = LTRIM(RTRIM(SH_CUSTNO)))"}
+      - {col: OrderDate, kind: expression, expr: "TRY_CONVERT(date, SH_ORDDT, 112)", note: "Invalid dates are rejected"}
+      - {col: RequestedShipDate, kind: expression, expr: "TRY_CONVERT(date, SH_SHIPDT, 112)"}
+      - {col: OrderStatusId, kind: lookup, lookup: OrderStatus, expr: "SH_STAT"}
+      - {col: ShippingMethodId, kind: lookup, lookup: ShippingMethod, expr: "SH_SHIPVIA"}
+      - {col: WarehouseId, kind: lookup, lookup: Warehouse, expr: "SH_WHSE"}
+      - {col: CustomerPO, kind: column, expr: "NULLIF(LTRIM(RTRIM(SH_PONUM)), '')"}
+
+  - name: SalesOrderLines
+    source: sql
+    extract: extract/sales_order_lines.sql
+    load: load/sales_order_lines.sql
+    target_table: dbo.SalesOrderLine
+    columns:
+      - {col: SalesOrderId, kind: expression, expr: "(SELECT SalesOrderId FROM dbo.SalesOrder WHERE LegacyCode = CAST(SD_ORDNO AS nvarchar(30)))"}
+      - {col: LineNumber, kind: column, expr: "SD_LINE"}
+      - {col: ProductId, kind: expression, expr: "(SELECT ProductId FROM dbo.Product WHERE LegacyCode = LTRIM(RTRIM(SD_ITEMNO)))"}
+      - {col: Quantity, kind: column, expr: "SD_QTY"}
+      - {col: UnitOfMeasureId, kind: lookup, lookup: UnitOfMeasure, expr: "SD_UOM"}
+      - {col: UnitPrice, kind: column, expr: "SD_PRICE"}
+      - {col: LegacyCode, kind: expression, expr: "CONCAT(SD_ORDNO, '-', SD_LINE)", note: "Match key for re-runs"}
+
+  - name: PurchaseOrders
+    source: sql
+    extract: extract/purchase_orders.sql
+    load: load/purchase_orders.sql
+    target_table: dbo.PurchaseOrder
+    columns:
+      - {col: OrderNumber, kind: expression, expr: "CAST(PH_PONO AS nvarchar(20))"}
+      - {col: LegacyCode, kind: expression, expr: "CAST(PH_PONO AS nvarchar(20))", note: "Match key for re-runs"}
+      - {col: VendorId, kind: expression, expr: "(SELECT VendorId FROM dbo.Vendor WHERE LegacyCode = LTRIM(RTRIM(PH_VENDNO)))"}
+      - {col: OrderDate, kind: expression, expr: "TRY_CONVERT(date, PH_ORDDT, 112)"}
+      - {col: OrderStatusId, kind: lookup, lookup: OrderStatus, expr: "PH_STAT"}
+      - {col: WarehouseId, kind: lookup, lookup: Warehouse, expr: "PH_WHSE"}
+
+  - name: PurchaseOrderLines
+    source: sql
+    extract: extract/purchase_order_lines.sql
+    load: load/purchase_order_lines.sql
+    target_table: dbo.PurchaseOrderLine
+    columns:
+      - {col: PurchaseOrderId, kind: expression, expr: "(SELECT PurchaseOrderId FROM dbo.PurchaseOrder WHERE LegacyCode = CAST(PD_PONO AS nvarchar(30)))"}
+      - {col: LineNumber, kind: column, expr: "PD_LINE"}
+      - {col: ProductId, kind: expression, expr: "(SELECT ProductId FROM dbo.Product WHERE LegacyCode = LTRIM(RTRIM(PD_ITEMNO)))"}
+      - {col: Quantity, kind: column, expr: "PD_QTY"}
+      - {col: UnitCost, kind: column, expr: "PD_COST"}
+      - {col: LegacyCode, kind: expression, expr: "CONCAT(PD_PONO, '-', PD_LINE)", note: "Match key for re-runs"}
+
+  - name: InventoryBalances
+    source: csv
+    csv_file: warehouse_counts.csv
+    load: load/inventory_balances.sql
+    target_table: dbo.InventoryBalance
+    columns:
+      - {col: WarehouseId, kind: lookup, lookup: Warehouse, expr: "Warehouse"}
+      - {col: ProductId, kind: expression, expr: "(SELECT ProductId FROM dbo.Product WHERE LegacyCode = LTRIM(RTRIM(Item)))"}
+      - {col: QuantityOnHand, kind: expression, expr: "TRY_CONVERT(decimal(18,3), On_Hand_Qty)", note: "Negative counts are rejected"}
+      - {col: LastCountedOn, kind: expression, expr: "COALESCE(TRY_CONVERT(date, Last_Count_Date, 23), TRY_CONVERT(date, Last_Count_Date, 101))"}

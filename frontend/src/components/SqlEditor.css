@@ -1,0 +1,12 @@
+.sql-editor {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface);
+}
+.sql-editor:focus-within { border-color: var(--accent); box-shadow: var(--focus-ring); }
+.sql-editor__loading {
+  padding: var(--s4);
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
